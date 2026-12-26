@@ -41,6 +41,7 @@ sys.path.insert(0, str(ROOT / "pipeline"))
 import evaluate as ev        # noqa: E402
 import decompile             # noqa: E402
 import run_baseline          # noqa: E402
+import run_secrets           # noqa: E402
 import run_agent             # noqa: E402
 
 # On WSL, keep scans off /mnt/* (drvfs): per-file I/O there is slow, and a real app is tens of
@@ -352,6 +353,12 @@ async def run_job(job: Job, apk_path: Path | None):
         (job.dir / "baseline.json").write_text(json.dumps(data), encoding="utf-8")
         job.baseline_count = len(data.get("results", []))
         job.emit("baseline", "status", msg=f"Automated checks flagged {job.baseline_count} places to review")
+
+        job.emit("baseline", "info", msg="Scanning for hardcoded secrets…")
+        secrets = await asyncio.to_thread(run_secrets.run_gitleaks, job.app_dir, tool_log("baseline"), job.procs)
+        (job.app_dir / "secrets.json").write_text(json.dumps(secrets, indent=2), encoding="utf-8")
+        job.emit("baseline", "status",
+                 msg=f"Secrets scan flagged {len(secrets)} hardcoded secret(s) to confirm")
 
         job.emit("agent", "info", msg="AI analyst reading the code and confirming each issue…")
 

@@ -59,6 +59,7 @@ PROMPT = f"""You are analyzing a decompiled Android application for security pro
 This working directory contains:
 - `jadx/`    decompiled Java source (your main reading material)
 - `apktool/` the decoded AndroidManifest.xml, resources, and smali
+- `secrets.json` a gitleaks scan for hardcoded secrets (keys, tokens, credentials), when present
 
 As you work, announce each stage you enter on its own line, exactly `STAGE: <name>`, before you
 do that stage's work — use these names in this order: `Mapping the app`, `Mapping the attack
@@ -70,7 +71,9 @@ Steps:
    components, permissions, exported flags, `debuggable`/`allowBackup`, and the attack surface.
 2. Explore the Java with Grep/Glob/Read. Run whatever scanners are installed and read their JSON,
    e.g. `semgrep --config p/java --config p/findsecbugs --config p/security-audit --json --quiet jadx/`.
-   Probe for others and use them if present (`gitleaks detect`, `apkid`). Treat every hit as a lead.
+   Probe for others and use them if present (`apkid`). Treat every hit as a lead.
+   Read `secrets.json` if present (a gitleaks scan for hardcoded secrets); open the file+line each
+   entry points to, confirm it is a real secret in context, and report confirmed ones as findings.
 3. For EVERY candidate issue, open the exact file and confirm it by reading the code. Trace the
    data flow: where untrusted input enters (Intent extras, exported IPC, WebView/JS, network) and
    what dangerous sink it reaches. Follow it across files. Do not report anything you cannot point

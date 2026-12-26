@@ -29,10 +29,11 @@ APK ──▶ decompile (jadx + apktool) ──▶ Semgrep baseline ──▶ ag
 ## Requirements
 
 - **Python 3.10+**
-- On your `PATH`: **jadx**, **apktool**, **semgrep**
+- On your `PATH`: **jadx**, **apktool**, **semgrep**, **gitleaks**
   - jadx: <https://github.com/skylot/jadx/releases> (add `bin/` to PATH)
   - apktool: <https://apktool.org/docs/install/>
   - semgrep: `pip install semgrep`
+  - gitleaks: <https://github.com/gitleaks/gitleaks/releases> (single binary; used for the secrets scan)
 - A **Claude** login (run `claude` once and sign in) **or** an Anthropic **API key**.
 
 ## Install
