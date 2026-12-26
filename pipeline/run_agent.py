@@ -27,6 +27,7 @@ from claude_agent_sdk import (
 )
 
 from decompile import app_source_dir
+from vulndb import SERVER as VULNDB_SERVER
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -82,6 +83,11 @@ Steps:
    `report.json` in this directory, conforming to this schema:
 
 {SCHEMA}
+
+Known-vulnerable dependencies: when you find a bundled third-party library AND its version (an
+`okhttp3` Version string, a `*.version`/`*.properties` under `META-INF/`, a `BuildConfig`), call the
+`check_cves` tool (ecosystem `Maven`, name `group:artifact`, the version) for real published
+advisories, and report the ones that apply with their CVE/GHSA id as the evidence in `source`.
 
 Every finding needs `source`, and `dismissed` must list every scanner alert you rejected (see
 "Triage of scanner alerts" in your system prompt).
@@ -171,7 +177,8 @@ async def analyze(app_dir: Path, on_event=None) -> dict:
 
     options = ClaudeAgentOptions(
         system_prompt=SYSTEM_PROMPT,
-        allowed_tools=["Read", "Grep", "Glob", "Bash", "Write"],
+        allowed_tools=["Read", "Grep", "Glob", "Bash", "Write", "mcp__vulndb__check_cves"],
+        mcp_servers={"vulndb": VULNDB_SERVER},
         cwd=str(app_dir),
         # Non-interactive: run tools without prompting. Only run this on your OWN test apps.
         permission_mode="bypassPermissions",
@@ -204,7 +211,9 @@ async def analyze(app_dir: Path, on_event=None) -> dict:
 
     # Precision pass: a second, skeptical read of every finding against the code. A separate pass catches
     # false positives the first pass talked itself into.
-    vopts = ClaudeAgentOptions(system_prompt=VERIFY_SYSTEM, allowed_tools=["Read", "Grep", "Glob", "Write"],
+    vopts = ClaudeAgentOptions(system_prompt=VERIFY_SYSTEM,
+                               allowed_tools=["Read", "Grep", "Glob", "Write", "mcp__vulndb__check_cves"],
+                               mcp_servers={"vulndb": VULNDB_SERVER},
                                cwd=str(app_dir), permission_mode="bypassPermissions", max_turns=40, model=MODEL)
     await _drive(VERIFY_PROMPT, vopts, emit)
 

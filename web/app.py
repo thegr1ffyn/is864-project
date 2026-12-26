@@ -19,6 +19,7 @@ Self-check of the pure helpers:  python3 web/app.py
 import asyncio
 import html
 import json
+import os
 import re
 import shutil
 import sys
@@ -42,9 +43,11 @@ import decompile             # noqa: E402
 import run_baseline          # noqa: E402
 import run_agent             # noqa: E402
 
-SCANS = ROOT / "scans"
+# On WSL, keep scans off /mnt/* (drvfs): per-file I/O there is slow, and a real app is tens of
+# thousands of files. Set SCANS_DIR to a native path (e.g. ~/pentest-scans) to speed every stage.
+SCANS = Path(os.path.expanduser(os.environ.get("SCANS_DIR") or (ROOT / "scans")))
 TESTAPPS = ROOT / "testapps"
-SCANS.mkdir(exist_ok=True)
+SCANS.mkdir(parents=True, exist_ok=True)
 STATIC = ROOT / "web" / "static"
 VER = int(max(f.stat().st_mtime for f in STATIC.iterdir()))  # cache-buster: browsers refetch CSS/JS after an edit
 
