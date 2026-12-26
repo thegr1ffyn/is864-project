@@ -1151,6 +1151,45 @@ def export_md(scan_id: str):
                     headers={"Content-Disposition": f"attachment; filename={clean_name(view['name'])}-report.md"})
 
 
+def report_sarif(view: dict) -> str:
+    """The report as SARIF 2.1.0, so findings load into GitHub code scanning or any SARIF viewer."""
+    rep = view["report"]
+    level = {"Critical": "error", "High": "error", "Medium": "warning", "Low": "note", "Info": "note"}
+    rules, results, seen = [], [], set()
+    for i, f in enumerate(sorted_findings(rep)):
+        rid = finding_id(i, f)
+        if rid not in seen:
+            seen.add(rid)
+            rules.append({"id": rid, "name": f.get("title") or rid,
+                          "shortDescription": {"text": f.get("title") or rid},
+                          "properties": {"masvs": f.get("masvs_id", ""),
+                                         "security-severity": str(f.get("cvss_score") or "")}})
+        locations = []
+        if f.get("file"):
+            phys = {"artifactLocation": {"uri": str(f["file"])}}
+            if isinstance(f.get("line"), int) and f["line"] > 0:
+                phys["region"] = {"startLine": f["line"]}
+            locations = [{"physicalLocation": phys}]
+        results.append({"ruleId": rid, "level": level.get(sev_of(f), "warning"),
+                        "message": {"text": f.get("description") or f.get("title") or rid},
+                        "locations": locations,
+                        "properties": {"severity": sev_of(f), "cvss_score": str(f.get("cvss_score") or ""),
+                                       "masvs": f.get("masvs_id", ""), "source": f.get("source", "")}})
+    return json.dumps({"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",
+                       "runs": [{"tool": {"driver": {"name": "Felix",
+                                 "informationUri": "https://github.com/thegr1ffyn/is864-project",
+                                 "rules": rules}}, "results": results}]}, indent=2)
+
+
+@app.get("/scan/{scan_id}/report.sarif")
+def export_sarif(scan_id: str):
+    view = view_of(scan_id)
+    if not view or not view["report"]:
+        raise HTTPException(404, "No report for this scan")
+    return Response(report_sarif(view), media_type="application/json",
+                    headers={"Content-Disposition": f"attachment; filename={clean_name(view['name'])}.sarif"})
+
+
 @app.get("/scan/{scan_id}/source", response_class=HTMLResponse)
 def source_page(request: Request, scan_id: str, file: str, line: int = 0):
     view = view_of(scan_id)
@@ -1345,7 +1384,8 @@ def scan_page(request: Request, scan_id: str):
         actions += post_button(f"{base}/rerun", "Rescan")
         if view["report"]:
             actions += (f"<span class=exports>Export <a href='{base}/report.md'>Markdown</a>"
-                        f"<a href='{base}/report.json'>JSON</a></span>")
+                        f"<a href='{base}/report.json'>JSON</a>"
+                        f"<a href='{base}/report.sarif'>SARIF</a></span>")
         actions += post_button(f"{base}/delete", "Delete", "link danger",
                                f"Delete the scan of {view['name']}? This removes its report.")
 
