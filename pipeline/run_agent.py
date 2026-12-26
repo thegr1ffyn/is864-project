@@ -182,6 +182,7 @@ async def analyze(app_dir: Path, on_event=None) -> dict:
         system_prompt=SYSTEM_PROMPT,
         allowed_tools=["Read", "Grep", "Glob", "Bash", "Write", "mcp__vulndb__check_cves"],
         mcp_servers={"vulndb": VULNDB_SERVER},
+        thinking={"type": "adaptive", "display": "summarized"},  # stream the agent's reasoning to the UI
         cwd=str(app_dir),
         # Non-interactive: run tools without prompting. Only run this on your OWN test apps.
         permission_mode="bypassPermissions",
@@ -217,6 +218,7 @@ async def analyze(app_dir: Path, on_event=None) -> dict:
     vopts = ClaudeAgentOptions(system_prompt=VERIFY_SYSTEM,
                                allowed_tools=["Read", "Grep", "Glob", "Write", "mcp__vulndb__check_cves"],
                                mcp_servers={"vulndb": VULNDB_SERVER},
+                               thinking={"type": "adaptive", "display": "summarized"},
                                cwd=str(app_dir), permission_mode="bypassPermissions", max_turns=40, model=MODEL)
     await _drive(VERIFY_PROMPT, vopts, emit)
 
