@@ -42,6 +42,7 @@ import evaluate as ev        # noqa: E402
 import decompile             # noqa: E402
 import run_baseline          # noqa: E402
 import run_secrets           # noqa: E402
+import coverage as cov       # noqa: E402
 import run_agent             # noqa: E402
 
 # On WSL, keep scans off /mnt/* (drvfs): per-file I/O there is slow, and a real app is tens of
@@ -347,6 +348,11 @@ async def run_job(job: Job, apk_path: Path | None):
         job.emit("decompile", "status",
                  msg=f"{total} source files recovered; {in_scope} belong to the app itself ({scope}/) and will be "
                      "reviewed. Bundled libraries are skipped.")
+
+        coverage = await asyncio.to_thread(cov.detect, job.app_dir)
+        (job.app_dir / "coverage.json").write_text(json.dumps(coverage, indent=2), encoding="utf-8")
+        for c in coverage["caveats"]:
+            job.emit("decompile", "status", msg="Coverage: " + c)
 
         job.emit("baseline", "info", msg="Running automated checks…")
         data = await asyncio.to_thread(run_baseline.run_semgrep, src, tool_log("baseline"), job.procs)
@@ -794,10 +800,13 @@ def summary_text(view: dict, findings: list, counts: dict) -> str:
 def overview_panel(view: dict, progress: str) -> str:
     rep = view["report"]
     findings, counts = sorted_findings(rep), sev_counts(rep)
+    caveats = (read_json(scan_dir(view["id"]) / "coverage.json") or {}).get("caveats", [])
+    banner = (f"<div class=covwarn><b>Coverage note.</b><ul class=plain>"
+              + "".join(f"<li>{esc(c)}</li>" for c in caveats) + "</ul></div>") if caveats else ""
     if not findings:
-        return "<p class=lead>No security issues were found in this app.</p>" + triage_html(view) + progress
+        return banner + "<p class=lead>No security issues were found in this app.</p>" + triage_html(view) + progress
     areas, triage = "<h3>Findings by area</h3>" + areas_table(findings), triage_html(view)
-    return (f"<div class=lead>{summary_text(view, findings, counts)}</div>"
+    return (banner + f"<div class=lead>{summary_text(view, findings, counts)}</div>"
             + tiles([(len(findings), "Findings"), (counts["Critical"], "Critical"), (counts["High"], "High"),
                      (counts["Medium"], "Medium"), (esc(fmt_dur(view.get("duration")) or "–"), "Scan time")])
             + sev_bar(counts)
@@ -1203,6 +1212,10 @@ def report_page(request: Request, scan_id: str):
         raise HTTPException(404, "No report for this scan")
     findings, counts = sorted_findings(view["report"]), sev_counts(view["report"])
     baseline_count = len((read_json(scan_dir(scan_id) / "baseline.json") or {}).get("results", []))
+    cov_caveats = (read_json(scan_dir(scan_id) / "coverage.json") or {}).get("caveats", [])
+    cov_banner = (f"<div class=covwarn><b>Coverage note.</b><ul class=plain>"
+                  + "".join(f"<li>{esc(c)}</li>" for c in cov_caveats) + "</ul></div>") if cov_caveats else ""
+    cov_limits = "".join(f"<li>{esc(c)}</li>" for c in cov_caveats)
     when = datetime.fromtimestamp(view["created"]).strftime("%d %B %Y")
     worst = sev_of(findings[0]) if findings else "Info"
     surface = attack_surface(scan_dir(scan_id) / "apktool" / "AndroidManifest.xml")
@@ -1262,7 +1275,7 @@ def report_page(request: Request, scan_id: str):
         "<p class=fine>This report describes weaknesses in the application named above. It is intended for the "
         "application's owner and should not be passed on without their consent.</p></section>"
         f"<nav class=toc aria-label=Contents><h2>Contents</h2><ol>{toc}</ol></nav>"
-        + h(1) + summary
+        + h(1) + cov_banner + summary
         + h(2)
         + "<p>This is a static assessment: the supplied Android build was unpacked and its code, resources and manifest "
           "were read. The app was not run and no live system was tested.</p>"
@@ -1270,8 +1283,8 @@ def report_page(request: Request, scan_id: str):
           "alarms, looks for issues the checks cannot see, and reports only what it can point to in the code. Each finding "
           "is mapped to an OWASP MASVS control and scored with CVSS 4.0; its severity is the rating of that score "
           "(see the appendix).</p>"
-          "<h3>Limits of this assessment</h3><ul class=plain>"
-          "<li>Issues that only appear at run time, on the server, or in third-party libraries are out of scope.</li>"
+          "<h3>Limits of this assessment</h3><ul class=plain>" + cov_limits
+          + "<li>Issues that only appear at run time, on the server, or in third-party libraries are out of scope.</li>"
           "<li>Only the application's own package was reviewed; bundled libraries were not.</li>"
           "<li>The absence of a finding is not proof that a control is met.</li></ul>"
         + triage_html(view)

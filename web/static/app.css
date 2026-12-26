@@ -353,6 +353,8 @@ body.report main { max-width: none; padding: 0; }
 .rchain { margin-top: 1.5rem; padding: .75rem 1rem; border-left: 3px solid #b3261e; break-inside: avoid; }
 .rchain ol.path { margin: .25rem 0 0; padding-left: 1.25rem; }
 .rchain ol.path li { margin: .2rem 0; }
+.covwarn { margin: .75rem 0 1rem; padding: .6rem .9rem; border-left: 3px solid #d08700; background: rgba(208,135,0,.09); border-radius: 4px; }
+.covwarn ul.plain { margin: .3rem 0 0; }
 .rhead h3 { text-transform: none; letter-spacing: 0; font: 600 15.5px/1.35 var(--display); color: var(--ink); margin: 0 0 .5rem; }
 .fid { font: 400 13px var(--mono); color: var(--muted); margin-right: .5rem; }
 .fmeta th, .fmeta td { border: 1px solid var(--line); padding: .35rem .6rem; font-size: 12.5px; vertical-align: middle; }
