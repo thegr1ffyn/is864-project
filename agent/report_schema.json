@@ -1,0 +1,217 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Android static security report",
+  "type": "object",
+  "required": [
+    "app",
+    "findings",
+    "dismissed"
+  ],
+  "properties": {
+    "app": {
+      "type": "string",
+      "description": "App/package name or workspace name"
+    },
+    "generated_by": {
+      "type": "string",
+      "description": "e.g. 'claude-agent-sdk'"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "masvs_id",
+          "severity",
+          "file",
+          "evidence",
+          "description",
+          "recommendation",
+          "confirmed",
+          "source"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "short stable id, e.g. F-01"
+          },
+          "title": {
+            "type": "string"
+          },
+          "masvs_id": {
+            "type": "string",
+            "description": "OWASP MASVS id, e.g. MASVS-CRYPTO-1"
+          },
+          "mastg_test": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "related MASTG test id, if any"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "Critical",
+              "High",
+              "Medium",
+              "Low",
+              "Info"
+            ]
+          },
+          "cvss_vector": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "CVSS 4.0 vector string"
+          },
+          "cvss_score": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "file": {
+            "type": "string",
+            "description": "path relative to the workspace, e.g. jadx/sources/com/x/A.java"
+          },
+          "line": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "string",
+            "description": "exact code snippet or string that proves the issue"
+          },
+          "description": {
+            "type": "string"
+          },
+          "recommendation": {
+            "type": "string",
+            "description": "concrete fix"
+          },
+          "confirmed": {
+            "type": "boolean",
+            "description": "true only if the agent read it in the code"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "semgrep",
+              "gitleaks",
+              "apkid"
+            ],
+            "description": "'semgrep' (or another scanner) if a scanner alert led you to this finding; 'agent' if you found it only by reading the code or manifest"
+          }
+        }
+      }
+    },
+    "chains": {
+      "type": "array",
+      "description": "Attack chains: individual findings linked into an end-to-end exploit path (entry point -> pivot -> impact). This is what a scanner cannot produce. Omit or leave empty if no finding combines with another.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "severity",
+          "steps",
+          "impact"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "short stable id, e.g. C-01"
+          },
+          "title": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "Critical",
+              "High",
+              "Medium",
+              "Low",
+              "Info"
+            ],
+            "description": "severity of the chain as a whole, which is usually higher than any single step"
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "ids of the findings this chain links, e.g. [\"F-02\", \"F-05\"]"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "ordered steps of the exploit path, each a short sentence; start at the attacker's entry point and end at the impact"
+          },
+          "impact": {
+            "type": "string",
+            "description": "what an attacker gains at the end of the chain"
+          },
+          "attacker": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "the attacker's position and prerequisites for this chain, e.g. 'same Wi-Fi network', 'a malicious app installed on the device', 'physical access with USB debugging'"
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "total": {
+          "type": "integer"
+        },
+        "by_severity": {
+          "type": "object"
+        }
+      }
+    },
+    "dismissed": {
+      "type": "array",
+      "description": "every scanner alert you checked in the code and rejected: false positive, not security relevant, or a duplicate of a reported finding",
+      "items": {
+        "type": "object",
+        "required": [
+          "rule",
+          "file",
+          "reason"
+        ],
+        "properties": {
+          "rule": {
+            "type": "string",
+            "description": "scanner rule id"
+          },
+          "file": {
+            "type": "string"
+          },
+          "line": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "description": "one sentence: why this is not a finding"
+          }
+        }
+      }
+    }
+  }
+}

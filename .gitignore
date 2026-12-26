@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+/workspace/
+/reports/
+/baseline/
+/scans/
+testapps/*/report.json
+
+# local config (never commit real credentials)
+.env

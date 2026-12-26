@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.shopdrop.app">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:allowBackup="false"
+        android:debuggable="true"
+        android:label="ShopDrop">
+
+        <activity
+            android:name="com.shopdrop.app.StoreActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name="com.shopdrop.app.PaymentActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="com.shopdrop.app.DeepLinkActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="shopdrop" android:host="open" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name="com.shopdrop.app.CartSync"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.shopdrop.app.action.CART_SYNC" />
+            </intent-filter>
+        </receiver>
+
+        <provider
+            android:name="com.shopdrop.app.CartProvider"
+            android:authorities="com.shopdrop.app.cart"
+            android:exported="true" />
+    </application>
+</manifest>
