@@ -43,6 +43,7 @@ import decompile             # noqa: E402
 import run_baseline          # noqa: E402
 import run_secrets           # noqa: E402
 import coverage as cov       # noqa: E402
+import cert                  # noqa: E402
 import run_agent             # noqa: E402
 
 # On WSL, keep scans off /mnt/* (drvfs): per-file I/O there is slow, and a real app is tens of
@@ -386,6 +387,11 @@ async def run_job(job: Job, apk_path: Path | None):
                 job.emit("agent", "result", cost=d.get("cost"), turns=d.get("turns"))
 
         report = await run_agent.analyze(job.app_dir, on_event=on_event)
+        signing = await asyncio.to_thread(cert.analyze, job.app_dir)
+        if signing:
+            report.setdefault("findings", []).extend(signing)
+            (job.app_dir / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+            job.emit("agent", "status", msg=f"Signing analysis added {plural(len(signing), 'finding')}")
         job.report = report
 
         key = sample(job.fixture)["key"] if job.fixture else None
