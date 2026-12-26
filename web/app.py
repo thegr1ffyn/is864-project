@@ -1174,12 +1174,35 @@ def report_finding(i: int, f: dict) -> str:
             f"<h4>Recommendation</h4><p>{esc(f.get('recommendation', ''))}</p></article>")
 
 
+def report_chains(rep: dict, findings: list) -> str:
+    """Attack chains, styled for the printed report — the exploit narratives a scanner can't produce."""
+    chains = rep.get("chains") or []
+    if not chains:
+        return "<p>No multi-step attack chains were identified; each finding stands on its own.</p>"
+    by_id = {finding_id(i, f): f for i, f in enumerate(findings, 1)}
+    out = ("<p>Separate weaknesses an attacker combines into one path, from entry point to impact. "
+           "A scanner finds the parts in isolation; linking them into an exploit is the analyst's work.</p>")
+    for c in chains:
+        steps = "".join(f"<li>{esc(s)}</li>" for s in c.get("steps", []))
+        links = ""
+        for fid in c.get("findings", []):
+            key = re.sub(r"[^\w-]", "", str(fid))
+            links += f"<a href='#r-{esc(key)}'>{esc(by_id.get(key, {}).get('title', fid))}</a> "
+        attacker = f"<tr><th>Attacker needs</th><td>{esc(c['attacker'])}</td></tr>" if c.get("attacker") else ""
+        out += (f"<article class=rchain><h3>{pill(c.get('severity', 'Info'))} {esc(c.get('title', ''))}</h3>"
+                f"<table class=fmeta>{attacker}<tr><th>Impact</th><td>{esc(c.get('impact', ''))}</td></tr></table>"
+                f"<h4>Attack path</h4><ol class=path>{steps}</ol>"
+                + (f"<p class=muted>Findings in this chain: {links}</p>" if links else "") + "</article>")
+    return out
+
+
 @app.get("/scan/{scan_id}/report", response_class=HTMLResponse)
 def report_page(request: Request, scan_id: str):
     view = view_of(scan_id)
     if not view or not view["report"]:
         raise HTTPException(404, "No report for this scan")
     findings, counts = sorted_findings(view["report"]), sev_counts(view["report"])
+    baseline_count = len((read_json(scan_dir(scan_id) / "baseline.json") or {}).get("results", []))
     when = datetime.fromtimestamp(view["created"]).strftime("%d %B %Y")
     worst = sev_of(findings[0]) if findings else "Info"
     surface = attack_surface(scan_dir(scan_id) / "apktool" / "AndroidManifest.xml")
@@ -1193,7 +1216,7 @@ def report_page(request: Request, scan_id: str):
                    f"{counts[s]} {s.lower()}" for s in SEVS if counts[s]) + ")" if findings else "")),
                ("Overall risk", pill(worst, RISK[worst]) if findings else "No issues found")]
     sections = ["Executive summary", "Scope and method", "Summary of findings", "Detailed findings",
-                "OWASP MASVS coverage", "Appendix: severity ratings"]
+                "Attack chains", "OWASP MASVS coverage", "Appendix: severity ratings"]
     toc = "".join(f"<li><a href='#s{n}'>{esc(t)}</a></li>" for n, t in enumerate(sections, 1))
     h = lambda n: f"<h2 id='s{n}'><span class=secno>{n}</span>{esc(sections[n - 1])}</h2>"  # noqa: E731
 
@@ -1212,7 +1235,11 @@ def report_page(request: Request, scan_id: str):
     bands = "".join(f"<tr><td>{pill(s)}</td><td class=num>{rng}</td><td>{esc(meaning)}</td></tr>"
                     for s, rng, meaning in SEVERITY_BANDS)
 
-    summary = (summary_text(view, findings, counts)
+    compare = (f"<p>Automated scanning flagged <b>{baseline_count}</b> candidate location(s). Reading the code behind "
+               f"each, the agent reported <b>{len(findings)}</b> confirmed finding(s), and adds categories a pattern "
+               "scanner does not detect: validated hardcoded secrets, known-CVE dependencies and multi-step attack "
+               "chains.</p>") if baseline_count else ""
+    summary = (summary_text(view, findings, counts) + compare
                + "<div class=cols><div><h3>Findings by severity</h3><table class=dist>" + dist + "</table></div>"
                + "<div><h3>Findings by area</h3>" + areas_table(findings) + "</div></div>"
                + f"<h3>Most serious issues</h3><ol class=keylist>{key}</ol>"
@@ -1250,8 +1277,9 @@ def report_page(request: Request, scan_id: str):
         + triage_html(view)
         + h(3) + table("rindex", ["ID", "Finding", "Severity", "CVSS", "MASVS", "Location"], index, "No findings.")
         + h(4) + ("".join(report_finding(i, f) for i, f in enumerate(findings, 1)) or "<p>None.</p>")
-        + h(5) + coverage_panel(findings)
-        + h(6) + "<p>Severity is the CVSS 4.0 qualitative rating of each finding's base score.</p>"
+        + h(5) + report_chains(view["report"], findings)
+        + h(6) + coverage_panel(findings)
+        + h(7) + "<p>Severity is the CVSS 4.0 qualitative rating of each finding's base score.</p>"
         + table("bands", ["Rating", "CVSS score", "What it means"], bands, "")
         + f"<p class=fine>End of report FLX-{esc(scan_id.upper())}.</p></div>")
     return page(request, f"{view['name']} report", body, bare=True)
